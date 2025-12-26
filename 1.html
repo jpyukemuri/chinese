@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>中国語・拡張辞書ジェネレーター (v3.0 Strict Logic)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Noto+Sans+SC:wght@400;500;700&display=swap');
+        body { font-family: 'Noto Sans JP', sans-serif; }
+        .zh-font { font-family: 'Noto Sans SC', sans-serif; }
+        .card-anim { transition: all 0.3s ease; }
+        .card-anim:hover { transform: translateY(-2px); box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); }
+        .jp-hidden { visibility: hidden; }
+        
+        .toggle-checkbox:checked { right: 0; border-color: #0f766e; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #0f766e; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen">
+
+    <!-- Navbar -->
+    <nav class="bg-teal-800 text-white p-4 shadow-md sticky top-0 z-50">
+        <div class="max-w-4xl mx-auto flex justify-between items-center">
+            <h1 class="text-xl font-bold flex items-center gap-2">
+                <i data-lucide="shield-check"></i> 中国語ジェネレーター <span class="text-xs bg-teal-500 text-white px-2 py-0.5 rounded ml-2 shadow-sm">v3.0 Strict</span>
+            </h1>
+            <div class="space-x-4 text-sm font-medium">
+                <button onclick="switchTab('generator')" id="btn-generator" class="opacity-100 hover:opacity-80 border-b-2 border-white pb-1">ジェネレーター</button>
+                <button onclick="switchTab('dictionary')" id="btn-dictionary" class="opacity-70 hover:opacity-100 pb-1 border-b-2 border-transparent">辞書データ</button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="max-w-3xl mx-auto p-4 md:p-6">
+
+        <!-- Generator View -->
+        <div id="view-generator" class="space-y-6">
+            
+            <!-- Controls -->
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-slate-200">
+                <div class="flex flex-col md:flex-row gap-4 items-center justify-between">
+                    <div class="flex items-center gap-2 w-full md:w-auto">
+                        <label class="text-sm font-bold text-slate-500 whitespace-nowrap">文型:</label>
+                        <select id="pattern-select" class="bg-slate-50 border border-slate-300 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 w-full md:w-48">
+                            <option value="random">🎲 おまかせ (Strict Mode)</option>
+                            <option value="svo">🏃 動作 (S + V + O)</option>
+                            <option value="adj">👍 状態 (S + Adv + Adj)</option>
+                            <option value="exist">🏠 存在 (場所 + 有 + 物)</option>
+                            <option value="shi">🤝 定義 (A 是 B)</option>
+                            <option value="future">🔮 願望 (想/去 + V)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <span class="text-sm font-bold text-slate-500">日本語訳:</span>
+                        <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                            <input type="checkbox" name="toggle" id="jp-toggle" class="toggle-checkbox absolute block w-6 h-6 rounded-full bg-white border-4 appearance-none cursor-pointer border-slate-300 checked:right-0 right-4 transition-all duration-300" checked onclick="toggleJpVisibility()"/>
+                            <label for="jp-toggle" class="toggle-label block overflow-hidden h-6 rounded-full bg-slate-300 cursor-pointer transition-colors duration-300"></label>
+                        </div>
+                    </div>
+
+                    <button onclick="generateSentence()" class="w-full md:w-auto bg-teal-600 hover:bg-teal-700 text-white px-6 py-2 rounded-lg font-bold shadow-md transition-colors flex items-center justify-center gap-2">
+                        <i data-lucide="sparkles"></i> 生成する
+                    </button>
+                </div>
+            </div>
+
+            <!-- Sentence Slots -->
+            <div id="sentence-container" class="grid grid-cols-1 md:grid-cols-3 gap-2 md:gap-4"></div>
+
+            <!-- Result Box -->
+            <div class="bg-white rounded-xl p-6 shadow-md border-t-4 border-teal-500 text-center space-y-3">
+                <h3 class="text-xs font-bold text-teal-600 tracking-widest uppercase">Result</h3>
+                <div id="full-sentence-zh" class="text-3xl md:text-4xl font-bold zh-font text-slate-800 break-words min-h-[3rem] flex items-center justify-center">
+                    点击生成按钮
+                </div>
+                <div id="full-sentence-pinyin" class="text-teal-600 font-medium text-lg min-h-[1.5rem]">
+                    Dian ji sheng cheng an niu
+                </div>
+                <div id="full-sentence-jp" class="jp-text text-slate-500 text-sm md:text-base border-t border-slate-100 pt-3 mt-2 transition-opacity duration-300">
+                    生成ボタンを押してください
+                </div>
+                
+                <div class="pt-4 flex justify-center gap-3">
+                    <button onclick="copyToClipboard('full-sentence-zh')" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded border border-slate-300 transition-colors flex items-center gap-1">
+                        <i data-lucide="copy" size="14"></i> コピー
+                    </button>
+                    <button onclick="speakText(document.getElementById('full-sentence-zh').textContent)" class="text-xs bg-slate-100 hover:bg-slate-200 text-slate-600 px-3 py-1 rounded border border-slate-300 transition-colors flex items-center gap-1">
+                        <i data-lucide="volume-2" size="14"></i> 読み上げ
+                    </button>
+                </div>
+            </div>
+
+            <!-- Logic Explanation -->
+            <div class="bg-teal-50 border border-teal-100 rounded-lg p-4 text-sm text-teal-900">
+                <div class="flex items-start gap-2">
+                    <i data-lucide="shield-check" class="shrink-0 mt-0.5" size="16"></i>
+                    <div>
+                        <strong>v3.0 Strict Logic:</strong> <br>
+                        ・「買う」対象は商品のみ、「飲む」は液体のみに制限<br>
+                        ・「コップ」の中に「人」は入らないようサイズ判定<br>
+                        ・「A是B」は「これ＝物」「人＝役割」のパターンのみ許可
+                    </div>
+                </div>
+            </div>
+
+            <!-- History Log -->
+            <div class="space-y-2">
+                <div class="flex justify-between items-end px-1">
+                    <h3 class="text-sm font-bold text-slate-500 flex items-center gap-1">
+                        <i data-lucide="history" size="16"></i> 履歴 (Log)
+                    </h3>
+                    <button onclick="clearHistory()" class="text-xs text-red-500 hover:text-red-700 underline">履歴をクリア</button>
+                </div>
+                <div id="history-container" class="space-y-3">
+                    <div class="text-center text-slate-400 text-xs py-4">履歴はまだありません</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Dictionary View -->
+        <div id="view-dictionary" class="hidden space-y-6">
+            <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="bg-slate-50 p-4 border-b border-slate-200 flex justify-between items-center">
+                    <h2 class="font-bold text-slate-700">収録語彙リスト</h2>
+                    <span class="text-xs bg-teal-100 text-teal-700 px-2 py-1 rounded-full">Total: <span id="word-count">0</span> words</span>
+                </div>
+                <div class="p-4">
+                    <div class="flex flex-wrap gap-2 mb-4" id="pos-filters"></div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase bg-slate-50 border-b">
+                                <tr>
+                                    <th class="px-4 py-3">単語</th>
+                                    <th class="px-4 py-3">品詞</th>
+                                    <th class="px-4 py-3">意味タグ</th>
+                                    <th class="px-4 py-3">日本語</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dict-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-4 right-4 bg-slate-800 text-white px-4 py-2 rounded-lg shadow-lg transform translate-y-20 transition-transform duration-300 z-50 flex items-center gap-2">
+        <i data-lucide="check-circle" size="16" class="text-teal-400"></i>
+        <span id="toast-msg">Notification</span>
+    </div>
+
+<script>
+    // --- Vocabulary Data (v3.0 Refined Tags) ---
+    // Added 'commodity' (buyable), 'container' (has inside), 'role' (job/relation)
+    const vocabulary = [
+        // Nouns
+        { zh: '山', pinyin: 'shān', jp: '山', pos: 'Noun', tags: ['place', 'nature', 'scenery'] }, // Not commodity
+        { zh: '学校', pinyin: 'xué xiào', jp: '学校', pos: 'Noun', tags: ['place', 'building'] },
+        { zh: '水', pinyin: 'shuǐ', jp: '水', pos: 'Noun', tags: ['liquid', 'drinkable', 'commodity'] },
+        { zh: '树', pinyin: 'shù', jp: '木', pos: 'Noun', tags: ['plant', 'nature', 'object'] },
+        { zh: '音乐', pinyin: 'yīn yuè', jp: '音楽', pos: 'Noun', tags: ['sound', 'abstract', 'hobby'] },
+        { zh: '时间', pinyin: 'shí jiān', jp: '時間', pos: 'Noun', tags: ['time', 'abstract'] },
+        { zh: '椅子', pinyin: 'yǐ zi', jp: '椅子', pos: 'Noun', tags: ['object', 'furniture', 'commodity'] },
+        { zh: '地图', pinyin: 'dì tú', jp: '地図', pos: 'Noun', tags: ['object', 'tool', 'commodity', 'readable'] },
+        { zh: '天气', pinyin: 'tiān qì', jp: '天気', pos: 'Noun', tags: ['weather', 'nature'] },
+        { zh: '动物', pinyin: 'dòng wù', jp: '動物', pos: 'Noun', tags: ['animal', 'living'] },
+        { zh: '雨', pinyin: 'yǔ', jp: '雨', pos: 'Noun', tags: ['weather', 'nature', 'liquid'] },
+        { zh: '风', pinyin: 'fēng', jp: '風', pos: 'Noun', tags: ['weather', 'nature'] },
+        { zh: '电话', pinyin: 'diàn huà', jp: '電話', pos: 'Noun', tags: ['object', 'tool', 'communication', 'commodity'] },
+        { zh: '车', pinyin: 'chē', jp: '車', pos: 'Noun', tags: ['vehicle', 'object', 'commodity'] },
+        { zh: '手', pinyin: 'shǒu', jp: '手', pos: 'Noun', tags: ['body_part'] },
+        { zh: '朋友', pinyin: 'péng you', jp: '友達', pos: 'Noun', tags: ['person', 'role'] },
+        { zh: '手机', pinyin: 'shǒu jī', jp: '携帯電話', pos: 'Noun', tags: ['object', 'tool', 'electronic', 'commodity'] },
+        { zh: '钱', pinyin: 'qián', jp: 'お金', pos: 'Noun', tags: ['object', 'asset'] },
+        { zh: '杯子', pinyin: 'bēi zi', jp: 'コップ', pos: 'Noun', tags: ['object', 'container', 'commodity'] },
+        { zh: '门', pinyin: 'mén', jp: 'ドア', pos: 'Noun', tags: ['object', 'building_part'] },
+        { zh: '书', pinyin: 'shū', jp: '本', pos: 'Noun', tags: ['object', 'readable', 'study', 'commodity'] },
+        { zh: '房间', pinyin: 'fáng jiān', jp: '部屋', pos: 'Noun', tags: ['place', 'space'] },
+        { zh: '公司', pinyin: 'gōng sī', jp: '会社', pos: 'Noun', tags: ['place', 'organization'] },
+        { zh: '鞋', pinyin: 'xié', jp: '靴', pos: 'Noun', tags: ['object', 'clothing', 'commodity'] },
+        { zh: '茶', pinyin: 'chá', jp: 'お茶', pos: 'Noun', tags: ['liquid', 'drinkable', 'commodity'] },
+        { zh: '水果', pinyin: 'shuǐ guǒ', jp: '果物', pos: 'Noun', tags: ['food', 'eatable', 'commodity'] },
+        { zh: '饮料', pinyin: 'yǐn liào', jp: '飲み物', pos: 'Noun', tags: ['liquid', 'drinkable', 'commodity'] },
+        { zh: '菜', pinyin: 'cài', jp: '料理/野菜', pos: 'Noun', tags: ['food', 'eatable', 'commodity'] },
+        { zh: '家人', pinyin: 'jiā rén', jp: '家族', pos: 'Noun', tags: ['person', 'role'] },
+        { zh: '电灯', pinyin: 'diàn dēng', jp: '電灯', pos: 'Noun', tags: ['object', 'appliance', 'light', 'commodity'] },
+
+        // Pronouns
+        { zh: '我', pinyin: 'Wǒ', jp: '私', pos: 'Pronoun', tags: ['person'] },
+        { zh: '你', pinyin: 'Nǐ', jp: 'あなた', pos: 'Pronoun', tags: ['person'] },
+        { zh: '他', pinyin: 'Tā', jp: '彼', pos: 'Pronoun', tags: ['person'] },
+        { zh: '她', pinyin: 'Tā', jp: '彼女', pos: 'Pronoun', tags: ['person'] },
+        { zh: '我们', pinyin: 'Wǒ men', jp: '私たち', pos: 'Pronoun', tags: ['person', 'plural'] },
+        { zh: '他们', pinyin: 'Tā men', jp: '彼ら', pos: 'Pronoun', tags: ['person', 'plural'] },
+        { zh: '这', pinyin: 'Zhè', jp: 'これ', pos: 'Pronoun', tags: ['demonstrative'] },
+        { zh: '那', pinyin: 'Nà', jp: 'あれ', pos: 'Pronoun', tags: ['demonstrative'] },
+
+        // Verbs (Updated reqs)
+        { zh: '是', pinyin: 'Shì', jp: '〜である', pos: 'Verb', type: 'copula' },
+        { zh: '有', pinyin: 'Yǒu', jp: 'ある/いる', pos: 'Verb', type: 'exist' },
+        { zh: '去', pinyin: 'qù', jp: '行く', pos: 'Verb', req: ['place'], subj: ['person'] },
+        { zh: '来', pinyin: 'lái', jp: '来る', pos: 'Verb', req: ['place'], subj: ['person'] },
+        { zh: '吃', pinyin: 'chī', jp: '食べる', pos: 'Verb', req: ['food', 'eatable'], subj: ['person', 'animal'] },
+        { zh: '喝', pinyin: 'hē', jp: '飲む', pos: 'Verb', req: ['liquid', 'drinkable'], subj: ['person', 'animal'] },
+        { zh: '看', pinyin: 'kàn', jp: '見る/読む', pos: 'Verb', req: ['readable', 'scenery', 'person', 'object', 'animal'], subj: ['person'] },
+        { zh: '听', pinyin: 'tīng', jp: '聞く', pos: 'Verb', req: ['sound', 'music'], subj: ['person'] },
+        { zh: '说', pinyin: 'shuō', jp: '話す', pos: 'Verb', req: ['language', 'abstract'], subj: ['person'] },
+        { zh: '写', pinyin: 'xiě', jp: '書く', pos: 'Verb', req: ['readable', 'abstract'], subj: ['person'] },
+        { zh: '做', pinyin: 'zuò', jp: 'する/作る', pos: 'Verb', req: ['food', 'job'], subj: ['person'] },
+        { zh: '买', pinyin: 'mǎi', jp: '買う', pos: 'Verb', req: ['commodity'], subj: ['person'] }, // Commodity ONLY
+        { zh: '拿', pinyin: 'ná', jp: '持つ/取る', pos: 'Verb', req: ['object', 'tool', 'commodity'], subj: ['person'] },
+        { zh: '卖', pinyin: 'mài', jp: '売る', pos: 'Verb', req: ['commodity'], subj: ['person'] },
+        { zh: '学', pinyin: 'xué', jp: '学ぶ', pos: 'Verb', req: ['study', 'language', 'abstract'], subj: ['person'] },
+        { zh: '借', pinyin: 'jiè', jp: '借りる', pos: 'Verb', req: ['object', 'readable', 'money'], subj: ['person'] },
+        { zh: '哭', pinyin: 'kū', jp: '泣く', pos: 'Verb', type: 'intransitive', subj: ['person', 'baby'] },
+        { zh: '等', pinyin: 'děng', jp: '待つ', pos: 'Verb', req: ['person', 'vehicle'], subj: ['person'] },
+        { zh: '送', pinyin: 'sòng', jp: '送る/贈る', pos: 'Verb', req: ['person', 'object'], subj: ['person'] },
+        { zh: '放', pinyin: 'fàng', jp: '置く', pos: 'Verb', req: ['object'], subj: ['person'] },
+        { zh: '用', pinyin: 'yòng', jp: '使う', pos: 'Verb', req: ['tool', 'electronic'], subj: ['person'] },
+        { zh: '笑', pinyin: 'xiào', jp: '笑う', pos: 'Verb', type: 'intransitive', subj: ['person'] },
+        { zh: '喜欢', pinyin: 'Xǐ huan', jp: '好む', pos: 'Verb', type: 'mental', subj: ['person'] },
+        { zh: '想', pinyin: 'Xiǎng', jp: '〜したい', pos: 'Verb', type: 'aux' },
+        { zh: '请', pinyin: 'Qǐng', jp: '〜してください', pos: 'Verb', type: 'request' },
+
+        // Adjectives (Updated reqs)
+        { zh: '好', pinyin: 'hǎo', jp: '良い', pos: 'Adjective', req: ['weather', 'person', 'food'] },
+        { zh: '大', pinyin: 'dà', jp: '大きい', pos: 'Adjective', req: ['object', 'place', 'animal', 'nature', 'room'] },
+        { zh: '小', pinyin: 'xiǎo', jp: '小さい', pos: 'Adjective', req: ['object', 'animal', 'body_part'] },
+        { zh: '多', pinyin: 'duō', jp: '多い', pos: 'Adjective', req: ['person', 'object', 'money'] },
+        { zh: '少', pinyin: 'shǎo', jp: '少ない', pos: 'Adjective', req: ['person', 'object', 'money'] },
+        { zh: '贵', pinyin: 'guì', jp: '高い(値段)', pos: 'Adjective', req: ['commodity'] }, // Only commodities are expensive
+        { zh: '便宜', pinyin: 'pián yi', jp: '安い', pos: 'Adjective', req: ['commodity'] },
+        { zh: '漂亮', pinyin: 'piào liang', jp: '綺麗', pos: 'Adjective', req: ['person', 'clothing', 'scenery'] },
+        { zh: '累', pinyin: 'lèi', jp: '疲れた', pos: 'Adjective', req: ['person'] },
+        { zh: '忙', pinyin: 'máng', jp: '忙しい', pos: 'Adjective', req: ['person'] },
+        { zh: '高', pinyin: 'gāo', jp: '高い(高さ)', pos: 'Adjective', req: ['person', 'building', 'mountain'] },
+        { zh: '低', pinyin: 'dī', jp: '低い', pos: 'Adjective', req: ['temperature'] },
+        { zh: '快', pinyin: 'kuài', jp: '速い', pos: 'Adjective', req: ['vehicle', 'person', 'animal'] },
+        { zh: '慢', pinyin: 'màn', jp: '遅い', pos: 'Adjective', req: ['vehicle', 'person'] },
+        { zh: '冷', pinyin: 'lěng', jp: '冷たい/寒い', pos: 'Adjective', req: ['weather', 'liquid'] },
+        { zh: '热', pinyin: 'rè', jp: '熱い/暑い', pos: 'Adjective', req: ['weather', 'liquid', 'food'] },
+        { zh: '新', pinyin: 'xīn', jp: '新しい', pos: 'Adjective', req: ['object', 'commodity'] },
+        { zh: '旧', pinyin: 'jiù', jp: '古い', pos: 'Adjective', req: ['object', 'commodity'] },
+        { zh: '痛', pinyin: 'tòng', jp: '痛い', pos: 'Adjective', req: ['body_part'] },
+        { zh: '难', pinyin: 'nán', jp: '難しい', pos: 'Adjective', req: ['study', 'language', 'abstract', 'book'] },
+
+        // Adverbs
+        { zh: '很', pinyin: 'hěn', jp: 'とても', pos: 'Adverb', type: 'degree' },
+        { zh: '太', pinyin: 'tài', jp: 'あまりに〜', pos: 'Adverb', type: 'degree' },
+        { zh: '也', pinyin: 'yě', jp: '〜も', pos: 'Adverb', type: 'scope' },
+        { zh: '都', pinyin: 'dōu', jp: 'すべて', pos: 'Adverb', type: 'scope' },
+        { zh: '已经', pinyin: 'yǐ jīng', jp: 'すでに', pos: 'Adverb', type: 'time' },
+        { zh: '马上', pinyin: 'mǎ shàng', jp: 'すぐに', pos: 'Adverb', type: 'future' },
+        { zh: '真', pinyin: 'zhēn', jp: '本当に', pos: 'Adverb', type: 'degree' },
+        { zh: '一起', pinyin: 'yì qǐ', jp: '一緒に', pos: 'Adverb', type: 'group' },
+        { zh: '不', pinyin: 'bù', jp: '〜ない', pos: 'Adverb', type: 'negation' } // Added basic negation
+    ];
+
+    // --- Helpers ---
+    function pick(arr) { return arr && arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : null; }
+    
+    function matchesTags(noun, reqTags) {
+        if (!noun || !noun.tags) return false;
+        if (!reqTags) return true;
+        // Logic: Noun must have AT LEAST ONE of the reqTags
+        return noun.tags.some(tag => reqTags.includes(tag));
+    }
+
+    function getNounsByTags(reqTags) {
+        return vocabulary.filter(w => w.pos === 'Noun' && matchesTags(w, reqTags));
+    }
+
+    // --- State ---
+    let generatedHistory = [];
+    let isJpVisible = true;
+
+    // --- Strict Generation Logic (v3.0) ---
+    function generateSentence() {
+        const patternSelect = document.getElementById('pattern-select').value;
+        const container = document.getElementById('sentence-container');
+        container.innerHTML = ''; 
+
+        let parts = [];
+        let sentenceType = patternSelect;
+        if (patternSelect === 'random') {
+            const types = ['svo', 'adj', 'exist', 'shi', 'future'];
+            sentenceType = types[Math.floor(Math.random() * types.length)];
+        }
+
+        try {
+            // ------------------------------------------
+            // 1. SVO (Subject + Verb + Object)
+            // ------------------------------------------
+            if (sentenceType === 'svo') {
+                // Verb must be transitive (has req)
+                const verbs = vocabulary.filter(w => w.pos === 'Verb' && w.req && !w.type);
+                const v = pick(verbs);
+                if (!v) throw new Error("No verb");
+
+                // Subject: Must match verb's subject requirement (e.g. Person)
+                const subjReq = v.subj || ['person'];
+                const subjects = vocabulary.filter(w => (w.pos === 'Pronoun' || w.pos === 'Noun') && matchesTags(w, subjReq));
+                const s = pick(subjects);
+
+                // Object: Must match verb's object requirement (e.g. Commodity for Buy)
+                const validObjects = getNounsByTags(v.req);
+                const o = pick(validObjects);
+                
+                if (!s || !o) throw new Error("SVO missing parts");
+
+                parts = [
+                    { word: s, role: '主語' },
+                    { word: v, role: '動詞' },
+                    { word: o, role: '目的語' }
+                ];
+
+                if (Math.random() > 0.8) parts.push({ word: { zh: '了', pinyin: 'le', jp: '完了' }, role: '助詞' });
+
+            // ------------------------------------------
+            // 2. Adjective (S + Adv + Adj)
+            // ------------------------------------------
+            } else if (sentenceType === 'adj') {
+                const adjectives = vocabulary.filter(w => w.pos === 'Adjective');
+                const adj = pick(adjectives);
+
+                // Subject must match Adjective requirement
+                // e.g. "Expensive" -> Commodity, "High" -> Building/Person
+                let validSubjects = vocabulary.filter(w => (w.pos === 'Pronoun' || w.pos === 'Noun') && matchesTags(w, adj.req));
+                const s = pick(validSubjects);
+
+                const degreeAdverbs = vocabulary.filter(w => w.pos === 'Adverb' && w.type === 'degree');
+                const adv = pick(degreeAdverbs);
+
+                if (!s || !adj) throw new Error("Adj missing parts");
+
+                parts = [
+                    { word: s, role: '主語' },
+                    { word: adv, role: '程度副詞' },
+                    { word: adj, role: '形容詞' }
+                ];
+
+            // ------------------------------------------
+            // 3. Existence (Place + You + Object) - STRICT SIZE CHECK
+            // ------------------------------------------
+            } else if (sentenceType === 'exist') {
+                // Pick any place/container
+                const places = getNounsByTags(['place', 'container', 'nature']);
+                const place = pick(places);
+                
+                let entityReqs = [];
+                // Logic: What can be inside this place?
+                if (place.tags.includes('container')) {
+                    // Small container (Cup) -> Liquid or small commodity? (Simplified to Liquid for safety)
+                    entityReqs = ['liquid'];
+                } else if (place.tags.includes('nature')) {
+                    // Mountain/Forest -> Animal, Plant
+                    entityReqs = ['animal', 'plant', 'nature'];
+                } else {
+                    // Room/School -> Person, Furniture, Object
+                    entityReqs = ['person', 'furniture', 'object'];
+                }
+                
+                const entities = getNounsByTags(entityReqs);
+                const entity = pick(entities);
+                
+                if (!place || !entity) throw new Error("Exist missing parts");
+
+                parts = [
+                    { word: place, role: '場所' },
+                    { word: { zh: '有', pinyin: 'yǒu', jp: 'ある/いる' }, role: '動詞' },
+                    { word: entity, role: '対象' }
+                ];
+
+            // ------------------------------------------
+            // 4. Definition (A 是 B) - STRICT PAIRS
+            // ------------------------------------------
+            } else if (sentenceType === 'shi') {
+                const shi = { zh: '是', pinyin: 'shì', jp: '〜である' };
+                const mode = Math.random() > 0.5 ? 'def' : 'role';
+                let s, o;
+
+                if (mode === 'def') {
+                    // "This is a Book" (Demonstrative + Object/Person)
+                    s = pick(vocabulary.filter(w => w.tags && w.tags.includes('demonstrative')));
+                    o = pick(getNounsByTags(['object', 'animal', 'plant', 'person'])); 
+                    // Allow person here ("This is my friend")
+                } else {
+                    // "He is a Friend" (Person + Role/Job)
+                    s = pick(vocabulary.filter(w => w.pos === 'Pronoun' && w.tags.includes('person')));
+                    o = pick(getNounsByTags(['role'])); // Strictly Role
+                }
+
+                if (!s || !o) throw new Error("Shi missing parts");
+
+                parts = [
+                    { word: s, role: '主語' },
+                    { word: shi, role: '動詞' },
+                    { word: o, role: '補語' }
+                ];
+
+            // ------------------------------------------
+            // 5. Future/Desire (S + Aux + V + O)
+            // ------------------------------------------
+            } else if (sentenceType === 'future') {
+                const aux = { zh: '想', pinyin: 'xiǎng', jp: '〜したい' };
+                const s = pick(vocabulary.filter(w => w.tags && w.tags.includes('person')));
+                
+                // Verb + Object pair
+                const verbs = vocabulary.filter(w => w.pos === 'Verb' && w.req && !w.type);
+                const v = pick(verbs);
+                const o = pick(getNounsByTags(v.req));
+
+                if (!s || !v || !o) throw new Error("Future missing parts");
+
+                parts = [
+                    { word: s, role: '主語' },
+                    { word: aux, role: '助動詞' },
+                    { word: v, role: '動詞' },
+                    { word: o, role: '目的語' }
+                ];
+            }
+        } catch (e) {
+            console.log("Retry due to constraints: " + e.message);
+            generateSentence(); // Retry recursively until valid
+            return;
+        }
+
+        renderParts(parts, container);
+        updateResult(parts);
+    }
+
+    function renderParts(parts, container) {
+        let fullZh = "";
+        let fullPinyin = "";
+        let fullJp = "";
+
+        parts.forEach((part, index) => {
+            const el = document.createElement('div');
+            el.className = "bg-white p-3 rounded-lg shadow border border-slate-100 flex flex-col items-center justify-center card-anim text-center h-full min-h-[100px]";
+            const jpClass = isJpVisible ? "jp-text text-xs text-slate-500 mt-2 font-medium" : "jp-text text-xs text-slate-500 mt-2 font-medium jp-hidden";
+            
+            el.innerHTML = `
+                <span class="text-[10px] text-teal-600 font-bold tracking-widest mb-1 uppercase bg-teal-50 px-2 py-0.5 rounded">${part.role}</span>
+                <span class="text-3xl font-bold text-slate-800 zh-font mb-1">${part.word.zh}</span>
+                <span class="text-sm text-teal-600 font-medium font-mono">${part.word.pinyin}</span>
+                <span class="${jpClass}">${part.word.jp}</span>
+            `;
+            container.appendChild(el);
+
+            fullZh += part.word.zh;
+            fullPinyin += (index > 0 ? " " : "") + part.word.pinyin;
+            
+            // Simple JP logic
+            if (part.role === '主語') fullJp += part.word.jp + "は";
+            else if (part.role === '場所') fullJp += part.word.jp + "に";
+            else if (part.role === '程度副詞') fullJp += part.word.jp;
+            else if (part.role === '助動詞') fullJp += part.word.jp === '〜したい' ? '' : part.word.jp;
+            else if (part.role === '動詞') fullJp += part.word.jp.replace('〜', '');
+            else fullJp += " " + part.word.jp;
+        });
+
+        // JP Polish
+        fullJp = fullJp.replace(/は私/g, 'は私の').replace(/\s+/g, ' ').trim();
+        if(fullJp.endsWith('いる')) fullJp = fullJp.replace('いる', 'います');
+        if(fullJp.endsWith('ある')) fullJp = fullJp.replace('ある', 'あります');
+        
+        window.currentSentence = { zh: fullZh, pinyin: fullPinyin, jp: fullJp };
+    }
+
+    function updateResult(parts) {
+        const data = window.currentSentence;
+        document.getElementById('full-sentence-zh').textContent = data.zh;
+        document.getElementById('full-sentence-pinyin').textContent = data.pinyin;
+        document.getElementById('full-sentence-jp').textContent = data.jp;
+        addToHistory(data.zh, data.pinyin, data.jp);
+    }
+
+    // --- History & UI ---
+    function addToHistory(zh, pinyin, jp) {
+        generatedHistory.unshift({ zh, pinyin, jp });
+        if (generatedHistory.length > 50) generatedHistory.pop();
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const container = document.getElementById('history-container');
+        if (generatedHistory.length === 0) {
+            container.innerHTML = '<div class="text-center text-slate-400 text-xs py-4">履歴はまだありません</div>';
+            return;
+        }
+        container.innerHTML = generatedHistory.map(item => `
+            <div class="bg-white p-3 rounded-lg border border-slate-200 shadow-sm flex justify-between items-center group">
+                <div class="flex-1">
+                    <div class="font-bold text-lg zh-font text-slate-800">${item.zh}</div>
+                    <div class="text-xs text-teal-600 font-medium">${item.pinyin}</div>
+                    <div class="${isJpVisible ? 'jp-text' : 'jp-text jp-hidden'} text-xs text-slate-500 mt-1">${item.jp}</div>
+                </div>
+                <div class="flex gap-2 opacity-100 md:opacity-0 group-hover:opacity-100 transition-opacity">
+                    <button onclick="copyText('${item.zh}')" class="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-slate-50 rounded"><i data-lucide="copy" class="w-4 h-4"></i></button>
+                    <button onclick="speakText('${item.zh}')" class="p-1.5 text-slate-400 hover:text-teal-600 hover:bg-slate-50 rounded"><i data-lucide="volume-2" class="w-4 h-4"></i></button>
+                </div>
+            </div>
+        `).join('');
+        lucide.createIcons();
+    }
+
+    function clearHistory() { generatedHistory = []; renderHistory(); }
+    
+    function toggleJpVisibility() {
+        const toggle = document.getElementById('jp-toggle');
+        isJpVisible = toggle.checked;
+        document.querySelectorAll('.jp-text').forEach(el => {
+            if (isJpVisible) el.classList.remove('jp-hidden');
+            else el.classList.add('jp-hidden');
+        });
+    }
+
+    // --- Dictionary UI ---
+    function renderDictionary() {
+        const countSpan = document.getElementById('word-count');
+        const filterContainer = document.getElementById('pos-filters');
+        
+        const poses = ['All', 'Noun', 'Pronoun', 'Verb', 'Adjective', 'Adverb'];
+        filterContainer.innerHTML = poses.map(pos => `
+            <button onclick="filterDict('${pos}')" class="px-3 py-1 rounded-full text-xs font-medium border transition-colors ${pos === 'All' ? 'bg-teal-600 text-white border-teal-600' : 'bg-white text-slate-600 border-slate-300 hover:border-teal-500'}" id="filter-${pos}">${pos}</button>
+        `).join('');
+
+        renderTable(vocabulary);
+        countSpan.textContent = vocabulary.length;
+    }
+
+    function renderTable(data) {
+        const tbody = document.getElementById('dict-body');
+        tbody.innerHTML = data.map(word => `
+            <tr class="bg-white border-b hover:bg-slate-50">
+                <td class="px-4 py-3 font-medium text-slate-900">
+                    <div class="zh-font text-lg">${word.zh}</div>
+                    <div class="text-xs text-teal-600">${word.pinyin}</div>
+                </td>
+                <td class="px-4 py-3"><span class="bg-slate-100 text-slate-600 text-xs px-2 py-0.5 rounded border border-slate-200">${word.pos}</span></td>
+                <td class="px-4 py-3"><span class="text-xs text-slate-400">${word.tags ? word.tags.join(', ') : word.req ? 'Req: ' + word.req.join(', ') : '-'}</span></td>
+                <td class="px-4 py-3 text-slate-600">${word.jp}</td>
+            </tr>
+        `).join('');
+    }
+    
+    function filterDict(pos) {
+        document.querySelectorAll('#pos-filters button').forEach(b => b.className = "px-3 py-1 rounded-full text-xs font-medium border transition-colors bg-white text-slate-600 border-slate-300 hover:border-teal-500");
+        document.getElementById(`filter-${pos}`).className = "px-3 py-1 rounded-full text-xs font-medium border transition-colors bg-teal-600 text-white border-teal-600";
+        renderTable(pos === 'All' ? vocabulary : vocabulary.filter(w => w.pos === pos));
+    }
+
+    // --- Utils ---
+    function copyToClipboard(id) { copyText(document.getElementById(id).textContent); }
+    function copyText(text) { navigator.clipboard.writeText(text).then(() => showToast(`コピー: ${text}`)); }
+    function speakText(text) {
+        if ('speechSynthesis' in window) {
+            const u = new SpeechSynthesisUtterance(text);
+            u.lang = 'zh-CN'; u.rate = 0.8;
+            window.speechSynthesis.speak(u);
+        } else showToast("音声非対応");
+    }
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        document.getElementById('toast-msg').textContent = msg;
+        t.classList.remove('translate-y-20');
+        setTimeout(() => t.classList.add('translate-y-20'), 2000);
+    }
+
+    // --- Init ---
+    window.onload = () => {
+        lucide.createIcons();
+        switchTab('generator');
+        renderDictionary();
+        generateSentence();
+        toggleJpVisibility();
+    };
+
+    function switchTab(tab) {
+        document.getElementById('view-generator').classList.toggle('hidden', tab !== 'generator');
+        document.getElementById('view-dictionary').classList.toggle('hidden', tab !== 'dictionary');
+        const btnGen = document.getElementById('btn-generator');
+        const btnDic = document.getElementById('btn-dictionary');
+        if(tab === 'generator') {
+            btnGen.classList.add('opacity-100', 'border-white'); btnGen.classList.remove('opacity-70', 'border-transparent');
+            btnDic.classList.add('opacity-70', 'border-transparent'); btnDic.classList.remove('opacity-100', 'border-white');
+        } else {
+            btnDic.classList.add('opacity-100', 'border-white'); btnDic.classList.remove('opacity-70', 'border-transparent');
+            btnGen.classList.add('opacity-70', 'border-transparent'); btnGen.classList.remove('opacity-100', 'border-white');
+        }
+    }
+</script>
+</body>
+</html>
